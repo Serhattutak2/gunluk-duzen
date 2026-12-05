@@ -404,7 +404,7 @@ if(!S.focus)S.focus={};
 if(S.onboarded===undefined)S.onboarded=stored;
 if(S.tab==='week')S.tab='stats';
 const NATIVE=(()=>{try{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())}catch(e){return false}})();
-function plug(n){try{if(!NATIVE)return null;const C=window.Capacitor;return (C.Plugins&&C.Plugins[n])||(C.registerPlugin?C.registerPlugin(n):null)}catch(e){return null}}
+function plug(n){try{if(!NATIVE)return null;const C=window.Capacitor;if(C.isPluginAvailable&&!C.isPluginAvailable(n))return null;return (C.Plugins&&C.Plugins[n])||(C.registerPlugin?C.registerPlugin(n):null)}catch(e){return null}}
 function haptic(kind){const h=plug('Haptics');if(!h)return;try{kind==='success'?h.notification({type:'SUCCESS'}):h.impact({style:kind==='heavy'?'HEAVY':kind==='medium'?'MEDIUM':'LIGHT'})}catch(e){}}
 function norm(){
   if(!S||!S.days)S=blank();
@@ -594,7 +594,7 @@ function head(h,k,sub){const s=streak(h),done=pct(k,h)>=1;
   <div class="title"><h2>${esc(h.name)}</h2><p>${sub}</p></div>
   ${s?`<span class="streak" title="${s} gün seri">${ICON.flame}${s}</span>`:''}${done?`<span class="check-badge">${ICON.check}</span>`:''}</div>`}
 function healthCard(){
-  if(!NATIVE)return '';
+  if(!NATIVE||!plug('Bahce'))return '';
   const wh=waterHabit(),sh=stepHabits();
   if(S.health)return `<section class="hk on"><div class="hk-ico">${ICON.heart}</div><div class="hk-t"><b>Apple Sağlık bağlı</b><span>${wh?'Su bardakların Sağlık’a yazılıyor':''}${wh&&sh.length?' · ':''}${sh.length?'Adımların Sağlık’tan okunuyor':''}${!wh&&!sh.length?'Su ya da adım hedefi ekleyince Sağlık ile eşitlenir':''}</span></div><button class="chip" data-act="tab:set">Ayarlar</button></section>`;
   if(S.healthHide)return '';
@@ -976,7 +976,10 @@ document.addEventListener('click',e=>{
   if(a==='hkhide'){S.healthHide=true;save();render();return}
   if(a==='tab'){S.tab=arg;save();render();scrollTo(0,0);return}
   if(a==='healthtog'){if(S.health){S.health=false;save();render();return}
-    const b=plug('Bahce');if(!b)return;b.healthAuth().then(r=>{S.health=!!(r&&r.ok);save();render();if(S.health){toast('Apple Sağlık bağlandı');healthStepsSync()}else toast('Sağlık izni verilmedi')}).catch(()=>{});return}
+    const hb=plug('Bahce');if(!hb){toast('Apple Sağlık bu cihazda kullanılamıyor');return}
+    b.disabled=true;const lbl=b.textContent;b.textContent='Apple Sağlık açılıyor…';
+    const done=()=>{b.disabled=false;b.textContent=lbl};
+    hb.healthAvailable().then(av=>{if(!(av&&av.ok)){done();toast('Apple Sağlık bu cihazda kullanılamıyor');return null}return hb.healthAuth()}).then(r=>{if(r===null)return;done();S.health=!!(r&&r.ok);save();render();if(S.health){toast('Apple Sağlık bağlandı');healthStepsSync()}else toast('Sağlık izni verilmedi. Ayarlar › Sağlık’tan açabilirsin')}).catch(e=>{done();toast('Apple Sağlık açılamadı: '+((e&&e.message)||'bilinmeyen hata'))});return}
   if(a==='evtog'){S.evening.on=!S.evening.on;if(S.evening.on)notifPerm(true).then(()=>render());save();render();return}
   if(a==='saveh'){
     const name=F.name.trim();if(!name){toast('Önce hedefe bir ad ver');const i=document.getElementById('f-name');if(i)i.focus();return}
